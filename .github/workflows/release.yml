@@ -180,7 +180,7 @@ jobs:
           token: ${{ steps.app_token.outputs.token }}
 
       - name: Setup bot identity
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -526,14 +526,15 @@ jobs:
               echo "🔄 Re-release: no existing section found – prepending"
             fi
           else
-            # Normal release: skip if version already documented
-            if grep -q "^## \[${VERSION}\]" CHANGELOG.md 2>/dev/null || \
-               grep -q "^## ${VERSION}" CHANGELOG.md 2>/dev/null; then
-              echo "✅ CHANGELOG.md already contains v${VERSION} – skipping"
-              exit 0
-            fi
+            # A normal release may replace stale content for the same version, for example after a deleted/tag-cleaned vX.Y.Z release.
+            ENTRY_LINE=$(grep -n "^## \[${VERSION}\]\|^## ${VERSION}" CHANGELOG.md 2>/dev/null | head -1 | cut -d: -f1)
             HEADING="## [${VERSION}] - ${TODAY}"
-            MODE="prepend"
+            if [[ -n "$ENTRY_LINE" ]]; then
+              MODE="overwrite"
+              echo "♻️ Existing v${VERSION} CHANGELOG section found – refreshing it before release"
+            else
+              MODE="prepend"
+            fi
           fi
 
           # Build the new entry
@@ -580,7 +581,7 @@ jobs:
       - name: Setup bot identity (for signing)
         id: import_gpg
         if: github.event_name == 'workflow_dispatch'
-        uses: XAOSTECH/dev-control/.github/actions/identity@824a7cebefde5f038e811c92249ada1748382bd1 # v2.0.0
+        uses: ./.github/actions/identity
         with:
           gpg-private-key: ${{ secrets['XB_GK'] }}
           gpg-passphrase: ${{ secrets['XB_GP'] }}
@@ -1166,39 +1167,24 @@ jobs:
                   if (subject == "") next
                   key=subject
                   display=subject
-                  rerelease=""
                   if (subject ~ / \(re-release([[:space:]]+[0-9]+)?\)$/) {
                     base=subject
                     sub(/ \(re-release([[:space:]]+[0-9]+)?\)$/, "", base)
                     key=base
                     display=base
-                    if (subject ~ / \(re-release[[:space:]]+[0-9]+\)$/) {
-                      rerelease=subject
-                      sub(/^.* \(re-release[[:space:]]+/, "", rerelease)
-                      sub(/\)$/, "", rerelease)
-                    } else {
-                      rerelease=sprintf("%d", ++bare_releases[key])
-                    }
                   }
                   if (!(key in seen)) {
                     seen[key]=1
                     order[++count]=key
                   }
                   link="[" short "](" server "/" repo "/commit/" full ")"
-                  if (rerelease != "") {
-                    rerelease_links[key]=rerelease_links[key] (rerelease_links[key]=="" ? "" : ", ") "re-release " rerelease " " link
-                  } else {
-                    plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
-                  }
+                  plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
                   display_subject[key]=display
                 }
                 END {
                   for (i=1; i<=count; i++) {
                     key=order[i]
                     parts=plain_links[key]
-                    if (rerelease_links[key] != "") {
-                      parts=parts (parts=="" ? "" : ", ") rerelease_links[key]
-                    }
                     escaped=display_subject[key]
                     gsub(/</, "\\<", escaped)
                     gsub(/>/, "\\>", escaped)
@@ -1636,39 +1622,24 @@ jobs:
                   if (subject == "") next
                   key=subject
                   display=subject
-                  rerelease=""
                   if (subject ~ / \(re-release([[:space:]]+[0-9]+)?\)$/) {
                     base=subject
                     sub(/ \(re-release([[:space:]]+[0-9]+)?\)$/, "", base)
                     key=base
                     display=base
-                    if (subject ~ / \(re-release[[:space:]]+[0-9]+\)$/) {
-                      rerelease=subject
-                      sub(/^.* \(re-release[[:space:]]+/, "", rerelease)
-                      sub(/\)$/, "", rerelease)
-                    } else {
-                      rerelease=sprintf("%d", ++bare_releases[key])
-                    }
                   }
                   if (!(key in seen)) {
                     seen[key]=1
                     order[++count]=key
                   }
                   link="[" short "](" server "/" repo "/commit/" full ")"
-                  if (rerelease != "") {
-                    rerelease_links[key]=rerelease_links[key] (rerelease_links[key]=="" ? "" : ", ") "re-release " rerelease " " link
-                  } else {
-                    plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
-                  }
+                  plain_links[key]=plain_links[key] (plain_links[key]=="" ? "" : ", ") link
                   display_subject[key]=display
                 }
                 END {
                   for (i=1; i<=count; i++) {
                     key=order[i]
                     parts=plain_links[key]
-                    if (rerelease_links[key] != "") {
-                      parts=parts (parts=="" ? "" : ", ") rerelease_links[key]
-                    }
                     escaped=display_subject[key]
                     gsub(/</, "\\<", escaped)
                     gsub(/>/, "\\>", escaped)
